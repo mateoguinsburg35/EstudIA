@@ -7,7 +7,7 @@ const ICONOS_PRESENTACION = {
   examenes: `<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>`,
   calendario: `<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>`,
   horario: `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`,
-  enfoque: `<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/>`
+  pomodoro: `<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/>`
 };
 
 const FUNCIONES_PRESENTACION = [
@@ -16,7 +16,7 @@ const FUNCIONES_PRESENTACION = [
   { vista: "examenes", icono: "examenes", color: "#B36B00", titulo: "Exámenes", texto: "Anotá cada evaluación y llegá a la fecha sabiendo qué temas te faltan." },
   { vista: "calendario", icono: "calendario", color: "#1F8A5B", titulo: "Calendario", texto: "Tu mes completo con entregas y exámenes a un vistazo, día por día." },
   { vista: "horario", icono: "horario", color: "#7B3FE4", titulo: "Horarios", texto: "Armá tu semana de cursada, con clases que se repiten y aviso de superposiciones." },
-  { vista: "enfoque", icono: "enfoque", color: "#0E7C93", titulo: "Pomodoro", texto: "Estudiá en ciclos de concentración y descanso, con modo No molestar y sonido de fondo." }
+  { vista: "pomodoro", icono: "pomodoro", color: "#0E7C93", titulo: "Pomodoro", texto: "Estudiá en ciclos de concentración y descanso, con modo No molestar y sonido de fondo." }
 ];
 
 function vistaPresentacion() {

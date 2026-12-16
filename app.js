@@ -132,7 +132,7 @@ function capitalizar(texto) {
 
 /* Con "No molestar" activo se retienen los avisos, salvo los que traen un "Deshacer". */
 function mostrarAviso(texto, deshacer) {
-  if (enModoNoMolestar() && !deshacer) { enfoque.avisos.push(texto); return; }
+  if (enModoNoMolestar() && !deshacer) { pomodoro.avisos.push(texto); return; }
   const aviso = document.getElementById("aviso");
   accionDeshacer = deshacer || null;
   aviso.innerHTML = `<span>${escaparHtml(texto)}</span>${deshacer ? `<button class="boton chico" data-accion="deshacer">Deshacer</button>` : ""}`;
@@ -243,6 +243,16 @@ function encabezado(titulo, subtitulo, botones = "") {
 const BOTON_NUEVA_TAREA = `<button class="boton primario" data-accion="nueva-tarea">Nueva tarea</button>`;
 const BOTON_NUEVO_EXAMEN = `<button class="boton primario" data-accion="nuevo-examen">Nuevo examen</button>`;
 
+/* Aviso para cuando no hay materias; devuelve "" si ya existe alguna. */
+function avisoSinMaterias() {
+  if (datos.materias.length) return "";
+  return `<section aria-label="Aviso: faltan materias" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin:0 0 1.5rem;padding:1rem 1.25rem;border:2px solid #B36B00;border-radius:12px;background:rgba(179,107,0,.14)">
+    <div style="flex:1 1 16rem"><strong>Primero creá una materia</strong>
+      <div>Sin materias no podés cargar tareas, exámenes ni clases.</div></div>
+    <button class="boton primario" data-accion="nueva-materia">Crear materia</button>
+  </section>`;
+}
+
 /* ===== 6. Vistas ===== */
 function vistaInicio() {
   const total = datos.tareas.length;
@@ -255,7 +265,7 @@ function vistaInicio() {
   const filasHoy = [...clasesDeHoy().map((c) => filaClase(c, false)), ...hoy.examenes.map((e) => filaExamen(e, false)), ...hoy.tareas.map((t) => filaTarea(t, false))];
   const fechaHoy = capitalizar(formatearFecha(hoyIso(), { weekday: "long", day: "numeric", month: "long" }));
 
-  return `${encabezado("Panel diario", fechaHoy)}${avisoDeCopia()}
+  return `${encabezado("Panel diario", fechaHoy)}${avisoSinMaterias()}${avisoDeCopia()}
     <section aria-label="Progreso académico">
       <p class="titular">${titular}</p>
       <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${porcentaje}"><span style="width:${porcentaje}%"></span></div>
@@ -321,11 +331,11 @@ function vistaCalendario() {
 }
 
 function vistaTareas() {
-  return `${encabezado("Tareas", "Tareas y trabajos prácticos", BOTON_NUEVA_TAREA)}${barraFiltros("tareas")}<div id="resultados">${resultadosTareas()}</div>`;
+  return `${encabezado("Tareas", "Tareas y trabajos prácticos", BOTON_NUEVA_TAREA)}${avisoSinMaterias()}${barraFiltros("tareas")}<div id="resultados">${resultadosTareas()}</div>`;
 }
 
 function vistaExamenes() {
-  return `${encabezado("Exámenes", "Fechas de evaluación por materia", BOTON_NUEVO_EXAMEN)}${barraFiltros("examenes")}<div id="resultados">${resultadosExamenes()}</div>`;
+  return `${encabezado("Exámenes", "Fechas de evaluación por materia", BOTON_NUEVO_EXAMEN)}${avisoSinMaterias()}${barraFiltros("examenes")}<div id="resultados">${resultadosExamenes()}</div>`;
 }
 
 function vistaMaterias() {
@@ -365,12 +375,12 @@ const VISTAS = {
   examenes: vistaExamenes,
   materias: vistaMaterias,
   horario: vistaHorario,
-  enfoque: vistaEnfoque,
+  pomodoro: vistaPomodoro,
   datos: vistaDatos
 };
 
 function vistaDatos() {
-  return `${encabezado("Datos", "Sincronización y copias de seguridad")}${seccionSincronizacion()}${seccionCopias()}`;
+  return `${encabezado("Configuración", "Sincronización y copias de seguridad")}${seccionSincronizacion()}${seccionCopias()}`;
 }
 
 function render() {
@@ -566,9 +576,9 @@ const ACCIONES = {
   "nueva-clase": () => formularioClase(null),
   "editar-horario": ({ id }) => formularioClase(datos.horarios.find((c) => c.id === id)),
   "eliminar-horario": ({ id }) => eliminarClase(id),
-  "enfoque-iniciar": () => iniciarEnfoque(),
-  "enfoque-pausar": () => pausarEnfoque(),
-  "enfoque-reiniciar": () => reiniciarEnfoque(),
+  "pomodoro-iniciar": () => iniciarPomodoro(),
+  "pomodoro-pausar": () => pausarPomodoro(),
+  "pomodoro-reiniciar": () => reiniciarPomodoro(),
   "iniciar-sesion": () => formularioInicioSesion(),
   "cerrar-sesion": () => cerrarSesion(),
   "sincronizar": () => sincronizarAhora(),
