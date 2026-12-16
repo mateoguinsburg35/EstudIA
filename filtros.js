@@ -81,4 +81,4 @@ document.addEventListener("toggle", (evento) => {
   const seccion = evento.target;
   if (!seccion.matches?.("details[data-seccion]") || seccionAbierta(seccion.dataset.seccion) === seccion.open) return;
   guardarMeta({ secciones: { ...leerMeta().secciones, [seccion.dataset.seccion]: seccion.open } });
-}, true);
+}, true); 

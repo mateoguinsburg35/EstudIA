@@ -625,4 +625,4 @@ document.addEventListener("change", (evento) => {
 cargarDatos();
 render();
 navigator.storage?.persist?.(); // pide al navegador que no borre los datos por falta de espacio
-iniciarSincronizacion();
+iniciarSincronizacion(); 

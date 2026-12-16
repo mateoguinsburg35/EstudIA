@@ -71,3 +71,4 @@ function avisoDeCopia() {
   if (!hayDatos || protegido || enModoNoMolestar()) return "";
   return `<p class="nota">Tus datos solo están en este dispositivo. <button class="boton chico" data-accion="ir" data-vista="datos">Protegerlos</button></p>`;
 }
+ 

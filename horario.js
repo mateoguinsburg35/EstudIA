@@ -173,4 +173,4 @@ function eliminarClase(id) {
   const nombre = materiaPorId(clase.materiaId)?.nombre ?? "";
   const dias = miembros.length > 1 ? ` (${textoDiasDeClase(clase)})` : "";
   eliminarConDeshacer(miembros.map((item) => ({ coleccion: "horarios", item })), `Se eliminó la clase “${nombre}”${dias}.`);
-}
+} 
