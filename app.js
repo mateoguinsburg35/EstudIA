@@ -279,9 +279,9 @@ function vistaInicio() {
     </section>
     <h2>Actividades de hoy</h2>
     ${listaDeFilas(filasHoy, "No tenés actividades para hoy.")}
-    <h2>Tareas pendientes de esta semana</h2>
+    <h2>Tareas pendientes (esta semana)</h2>
     <div class="tareas-panel">${listaDeFilas(pendientes.map((t) => filaTarea(t, false)), "No tenés tareas pendientes esta semana.")}</div>
-    <h2>Próximos exámenes de la semana</h2>
+    <h2>Próximos exámenes (esta semana)</h2>
     ${listaDeFilas(examenes.map((e) => filaExamen(e, false)), "No hay exámenes próximos esta semana.")}`;
 }
 

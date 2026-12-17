@@ -1,48 +1,34 @@
 /* ===== Estilos: variables de color (claro y oscuro) ===== */
 :root {
-  --fondo: #F2F4F8;
-  --superficie: #FFFFFF;
-  --tinta: #18203A;
-  --suave: #5B6480;
-  --linea: #DDE2EC;
-  --acento: #3347E0;
-  --sobre-acento: #FFFFFF;
-  --alta: #D92D20;
-  --media: #B85C00;
-  --baja: #1F8A5B;
+  --fondo: #E4E1D6;
+  --superficie: #EFEDE4;
+  --tinta: #202621;
+  --suave: #525B53;
+  --linea: #CBC7B8;
+  --acento: #1F6B50;
+  --sobre-acento: #F4F2EA;
+  --alta: #B93A2B;
+  --media: #96600A;
+  --baja: #2C7A4B;
+  --resaltador: #EBD58A;
   color-scheme: light;
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --fondo: #0F1424;
-    --superficie: #171E33;
-    --tinta: #E8ECF8;
-    --suave: #98A2C3;
-    --linea: #2A3352;
-    --acento: #8EA0FF;
-    --sobre-acento: #0F1424;
-    --alta: #FF7B72;
-    --media: #F0A93B;
-    --baja: #4FCB93;
-    color-scheme: dark;
-  }
-}
-
 :root[data-theme="dark"] {
-  --fondo: #0F1424;
-  --superficie: #171E33;
-  --tinta: #E8ECF8;
-  --suave: #98A2C3;
-  --linea: #2A3352;
-  --acento: #8EA0FF;
-  --sobre-acento: #0F1424;
-  --alta: #FF7B72;
-  --media: #F0A93B;
-  --baja: #4FCB93;
+  --fondo: #141816;
+  --superficie: #1D2320;
+  --tinta: #ECEFE8;
+  --suave: #A3ADA5;
+  --linea: #333C37;
+  --acento: #83CBA8;
+  --sobre-acento: #0F1C16;
+  --alta: #FF8A7A;
+  --media: #EBB454;
+  --baja: #7FCF94;
+  --resaltador: #5C4F14;
   color-scheme: dark;
 }
 
@@ -60,7 +46,7 @@ body {
   margin: 0;
   background: var(--fondo);
   color: var(--tinta);
-  font: 16px/1.5 "Bricolage Grotesque", system-ui, sans-serif;
+  font: 16px/1.5 "Figtree", system-ui, sans-serif;
 }
 
 :focus-visible {
@@ -1386,5 +1372,106 @@ code {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* ===== Personalidad: cuaderno de cursada ===== */
+h1, h2, .titular, .seccion > summary, .reloj, .detalle-titulo {
+  font-family: "Young Serif", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.menu .marca,
+.nombre {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -.03em;
+}
+
+/* Títulos de sección con un señalador de libro y una línea fina */
+.encabezado {
+  padding-bottom: .9rem;
+  border-bottom: 1px solid var(--linea);
+}
+
+.encabezado h1 {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  color: var(--acento);
+}
+
+.boton, .panel, .lista, .nota, .portada, .funcion, .cal, .grilla, .grilla-scroll, dialog,
+.tareas-panel .lista > li, .menu button, .menu-grupo > summary {
+  border-radius: 6px;
+}
+
+.boton {
+  border-color: color-mix(in srgb, var(--tinta) 22%, var(--linea));
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--tinta) 14%, transparent);
+}
+
+.boton:hover {
+  border-color: var(--tinta);
+}
+
+.boton:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.menu button.activa {
+  background: color-mix(in srgb, var(--resaltador) 55%, var(--superficie));
+  color: var(--tinta);
+}
+
+.portada {
+  background: var(--superficie);
+  border-left: 6px solid var(--acento);
+}
+
+.etiqueta {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+}
+
+.funcion {
+  border-top: 4px solid var(--c);
+}
+
+.funcion:hover {
+  transform: none;
+  background: color-mix(in srgb, var(--c) 7%, var(--superficie));
+}
+
+.funcion-icono {
+  background: none;
+  width: auto;
+  height: auto;
+  justify-content: start;
+}
+
+.barra, .barra span {
+  border-radius: 2px;
+}
+
+[data-tema] svg.sol,
+:root[data-theme="dark"] [data-tema] svg.luna {
+  display: none;
+}
+
+:root[data-theme="dark"] [data-tema] svg.sol {
+  display: block;
+}
+
+@media (max-width: 760px) {
+  .boton-flotante-movil.tema {
+    right: 3.75rem;
+  }
+
+  #pastilla {
+    right: 6.75rem;
   }
 }
