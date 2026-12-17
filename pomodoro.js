@@ -4,37 +4,6 @@ const pomodoro = {
   activo: false, noMolestar: true, ruido: "ninguno", avisos: [], intervalo: null
 };
 
-function cargarAjustesPomodoro() {
-  const guardado = leerMeta().pomodoro;
-  if (!guardado) return;
-  if (typeof guardado.minutosFoco === "number") {
-    pomodoro.minutosFoco = normalizarMinutos(guardado.minutosFoco, 25);
-  }
-  if (typeof guardado.minutosDescanso === "number") {
-    pomodoro.minutosDescanso = normalizarMinutos(guardado.minutosDescanso, 5);
-  }
-  if (["ninguno", "blanco", "marron"].includes(guardado.ruido)) {
-    pomodoro.ruido = guardado.ruido;
-  }
-  if (typeof guardado.noMolestar === "boolean") {
-    pomodoro.noMolestar = guardado.noMolestar;
-  }
-  pomodoro.restanteMs = (pomodoro.fase === "foco" ? pomodoro.minutosFoco : pomodoro.minutosDescanso) * 60000;
-}
-
-function guardarAjustesPomodoro() {
-  guardarMeta({
-    pomodoro: {
-      minutosFoco: pomodoro.minutosFoco,
-      minutosDescanso: pomodoro.minutosDescanso,
-      ruido: pomodoro.ruido,
-      noMolestar: pomodoro.noMolestar
-    }
-  });
-}
-
-cargarAjustesPomodoro();
-
 let contextoAudio = null;
 let fuenteRuido = null;
 
@@ -70,7 +39,7 @@ function iniciarPomodoro() {
   if (pomodoro.activo) return;
   pomodoro.finPrevisto = Date.now() + pomodoro.restanteMs;
   pomodoro.activo = true;
-  pomodoro.intervalo = setInterval(avanzarPomodoro, 1000);
+  pomodoro.intervalo = setInterval(avanzarPomodoro, 200);
   actualizarSonido();
   render();
 }
@@ -158,7 +127,8 @@ function actualizarSonido() {
 }
 
 function vistaPomodoro() {
-  const sonidos = [["ninguno", "Sin sonido"], ["blanco", "Ruido blanco"], ["marron", "Ruido marrón (más grave)"]];
+  // Acá se pueden sumar las canciones como opciones [valor, texto].
+  const sonidos = [["ninguno", "Sin sonido"]];
   const boton = pomodoro.activo
     ? `<button class="boton primario" data-accion="pomodoro-pausar">Pausar</button>`
     : `<button class="boton primario" data-accion="pomodoro-iniciar">Iniciar</button>`;
@@ -196,39 +166,6 @@ document.addEventListener("change", (evento) => {
   if (ajuste === "minutosDescanso") {
     pomodoro.minutosDescanso = normalizarMinutos(control.value, pomodoro.minutosDescanso);
     if (!pomodoro.activo && pomodoro.fase === "descanso") pomodoro.restanteMs = pomodoro.minutosDescanso * 60000;
-  }
-  guardarAjustesPomodoro();
-  if (!enModoNoMolestar()) liberarAvisos();
-  render();
-});
-
-document.addEventListener("change", (evento) => {
-  const control = evento.target;
-  const ajuste = control.dataset?.ajuste;
-  if (!ajuste) return;
-  if (ajuste === "noMolestar") pomodoro.noMolestar = control.checked;
-  if (ajuste === "ruido") { pomodoro.ruido = control.value; actualizarSonido(); }
-  if (ajuste === "minutosFoco") {
-    pomodoro.minutosFoco = Number(control.value);
-    if (!pomodoro.activo && pomodoro.fase === "foco") pomodoro.restanteMs = pomodoro.minutosFoco * 60000;
-  }
-  if (ajuste === "minutosDescanso") {
-    pomodoro.minutosDescanso = Number(control.value);
-    if (!pomodoro.activo && pomodoro.fase === "descanso") pomodoro.restanteMs = pomodoro.minutosDescanso * 60000;
-  }
-  if (!enModoNoMolestar()) liberarAvisos();
-  render();
-});
-
-document.addEventListener("change", (evento) => {
-  const control = evento.target;
-  const ajuste = control.dataset?.ajuste;
-  if (!ajuste) return;
-  if (ajuste === "noMolestar") pomodoro.noMolestar = control.checked;
-  if (ajuste === "ruido") { pomodoro.ruido = control.value; actualizarSonido(); }
-  if (ajuste === "minutosFoco") {
-    pomodoro.minutosFoco = Number(control.value);
-    if (!pomodoro.activo && pomodoro.fase === "foco") pomodoro.restanteMs = pomodoro.minutosFoco * 60000;
   }
   if (!enModoNoMolestar()) liberarAvisos();
   render();

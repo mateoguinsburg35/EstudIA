@@ -1,4 +1,4 @@
-/* Horario semanal fijo de cursada, con aviso de superposiciones.
+/* Horario semanal fijo de cursada, sin superposiciones.
    Una clase que se repite en varios días se guarda como una entrada por día, unidas por el campo
    opcional "grupo". Así el formato de los datos no cambia y la sincronización sigue funcionando por elemento. */
 const NOMBRES_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -55,24 +55,53 @@ function textoHorario(clase) {
   return `${NOMBRES_DIAS[clase.dia]} ${clase.inicio} a ${clase.fin}`;
 }
 
-function filaClase(clase, conControles) {
+function filaClase(clase) {
   const materia = materiaPorId(clase.materiaId);
-  const cuando = conControles
-    ? `<span>${textoDiasDeClase(clase)}</span><span>${clase.inicio} a ${clase.fin}</span>`
-    : `<span>${textoHorario(clase)}</span>`;
   return `<li class="fila">
     <span class="marca-color" style="--c:${escaparHtml(materia ? materia.color : "#5B6480")}" title="Clase"></span>
     <div class="fila-texto"><strong>${escaparHtml(materia ? materia.nombre : "Sin materia")}</strong>
-      <div class="meta">${cuando}</div></div>
-    <div class="acciones">${conControles ? botonesEdicion("horario", clase.id) : `<span class="meta">Clase</span>`}</div></li>`;
+      <div class="meta"><span>${textoHorario(clase)}</span></div></div>
+    <div class="acciones"><span class="meta">Clase</span></div></li>`;
+}
+
+function horariosDeMateria(materiaId) {
+  return clasesAgrupadas().filter((clase) => clase.materiaId === materiaId);
+}
+
+function textoFranja(clase) {
+  return `${textoDiasDeClase(clase)} ${clase.inicio} a ${clase.fin}`;
+}
+
+function filaMateriaHorario(materiaId) {
+  const materia = materiaPorId(materiaId);
+  const franjas = horariosDeMateria(materiaId).map((clase) => `<div class="meta">${textoFranja(clase)}</div>`).join("");
+  return `<li class="fila">
+    <span class="marca-color" style="--c:${escaparHtml(materia ? materia.color : "#5B6480")}" title="Clase"></span>
+    <div class="fila-texto"><strong>${escaparHtml(materia ? materia.nombre : "Sin materia")}</strong>${franjas}</div>
+    <div class="acciones">${botonesEdicion("horarios-materia", materiaId)}</div></li>`;
+}
+
+/* Si la materia tiene varios horarios, primero se elige sobre cuál actuar. */
+function elegirHorario(materiaId, titulo, textoBoton, alElegir, peligro = false) {
+  const clases = horariosDeMateria(materiaId);
+  if (clases.length === 1) { alElegir(clases[0]); return; }
+  if (!clases.length) return;
+  abrirFormulario({
+    titulo,
+    campos: [{ nombre: "claseId", etiqueta: "Horario", tipo: "select", opciones: clases.map((c) => ({ valor: c.id, texto: textoFranja(c) })) }],
+    valores: { claseId: clases[0].id },
+    textoBoton,
+    peligro,
+    alGuardar: ({ claseId }) => alElegir(clases.find((c) => c.id === claseId))
+  });
 }
 
 function vistaHorario() {
   const clases = clasesOrdenadas();
   const hoy = diaDeLaSemana(new Date());
-  const desde = Math.min(8, ...clases.map((c) => Math.floor(aMinutos(c.inicio) / 60)));
-  const hasta = Math.max(18, ...clases.map((c) => Math.ceil(aMinutos(c.fin) / 60)));
-  const etiquetasHoras = Array.from({ length: hasta - desde }, (_, i) =>
+  const desde = Math.min(7, ...clases.map((c) => Math.floor(aMinutos(c.inicio) / 60)));
+  const hasta = Math.max(23, ...clases.map((c) => Math.ceil(aMinutos(c.fin) / 60)));
+  const etiquetasHoras = Array.from({ length: hasta - desde + 1 }, (_, i) =>
     `<span style="top:calc(${i} * var(--alto-hora))">${String(desde + i).padStart(2, "0")}:00</span>`).join("");
 
   const columnas = NOMBRES_DIAS.map((nombreDia, dia) => {
@@ -90,13 +119,14 @@ function vistaHorario() {
   const boton = `<button class="boton primario" data-accion="nueva-clase">Nueva clase</button>`;
   return `${encabezado("Horario de cursada", "Tu semana de cursada", boton)}${avisoSinMaterias()}
     <div class="grilla-scroll"><div class="grilla"><div class="grilla-horas" style="--horas:${hasta - desde}">${etiquetasHoras}</div>${columnas}</div></div>
-    <h2>Clases</h2>${listaDeFilas(clasesAgrupadas().map((c) => filaClase(c, true)), "Todavía no cargaste clases.")}`;
+    <h2>Clases</h2>${listaDeFilas([...new Set(clasesOrdenadas().map((c) => c.materiaId))].map(filaMateriaHorario), "Todavía no cargaste clases.")}`;
 }
 
-function formularioClase(clase, valoresPrevios) {
+function formularioClase(clase, valoresPrevios, mensaje) {
   if (!hayMaterias()) return;
   abrirFormulario({
     titulo: clase ? "Editar clase" : "Nueva clase",
+    mensaje,
     campos: [
       { nombre: "materiaId", etiqueta: "Materia", tipo: "select", opciones: opcionesDeMaterias() },
       { nombre: "dias", etiqueta: "Días (podés elegir varios)", tipo: "dias", opciones: NOMBRES_DIAS.map((nombre, i) => ({ valor: String(i), texto: nombre })) },
@@ -131,12 +161,7 @@ function validarYGuardarClase(clase, valores) {
     const materiaChoque = materiaPorId(choque.materiaId);
     return `${NOMBRES_DIAS[dia]} con ${escaparHtml(materiaChoque ? materiaChoque.nombre : "otra clase")} (${choque.inicio} a ${choque.fin})`;
   }).join("; ");
-  abrirFormulario({
-    titulo: "Horario ocupado",
-    mensaje: `Esta clase se superpone: ${detalle}. ¿Querés guardarla igual?`,
-    textoBoton: "Guardar igual",
-    alGuardar: () => guardarClase(clase, valores, dias)
-  });
+  formularioClase(clase, valores, `<span class="vencida" role="alert">No se puede guardar, se superpone: ${detalle}.</span>`);
 }
 
 /* Crea o actualiza una entrada por día elegido. Si se editó una clase repetida, las entradas que ya
@@ -173,4 +198,4 @@ function eliminarClase(id) {
   const nombre = materiaPorId(clase.materiaId)?.nombre ?? "";
   const dias = miembros.length > 1 ? ` (${textoDiasDeClase(clase)})` : "";
   eliminarConDeshacer(miembros.map((item) => ({ coleccion: "horarios", item })), `Se eliminó la clase “${nombre}”${dias}.`);
-} 
+}

@@ -19,6 +19,7 @@ let datos = { materias: [], tareas: [], examenes: [], horarios: [], eliminados: 
 let vistaActual = "presentacion"; // lo primero que se ve es la presentación
 let mesVisible = primerDiaDelMes(new Date());
 let diaSeleccionado = hoyIso();
+let modoCalendario = "mes"; // "mes" o "semana"
 let temporizadorAviso = null;
 let accionDeshacer = null;
 let materiaAbierta = null; // id de la materia cuyo detalle se está mostrando
@@ -255,12 +256,17 @@ function avisoSinMaterias() {
 
 /* ===== 6. Vistas ===== */
 function vistaInicio() {
-  const total = datos.tareas.length;
-  const hechas = tareasCompletadas().length;
+  const lunes = sumarDias(new Date(), -desdeElLunes(new Date()));
+  const desde = fechaAIso(lunes);
+  const hasta = fechaAIso(sumarDias(lunes, 6));
+  const deLaSemana = (item) => item.fecha >= desde && item.fecha <= hasta;
+  const total = datos.tareas.filter(deLaSemana).length;
+  const hechas = tareasCompletadas().filter(deLaSemana).length;
   const porcentaje = total ? Math.round((hechas / total) * 100) : 0;
   const hoy = actividadesDelDia(hoyIso());
-  const pendientes = tareasPendientes();
-  const titular = total ? `Completaste el ${porcentaje} % de tus tareas` : "Todavía no cargaste tareas";
+  const pendientes = tareasPendientes().filter(deLaSemana);
+  const examenes = examenesProximos().filter(deLaSemana);
+  const titular = total ? `Completaste el ${porcentaje} % de tus tareas` : "No tenés tareas para esta semana";
 
   const filasHoy = [...clasesDeHoy().map((c) => filaClase(c, false)), ...hoy.examenes.map((e) => filaExamen(e, false)), ...hoy.tareas.map((t) => filaTarea(t, false))];
   const fechaHoy = capitalizar(formatearFecha(hoyIso(), { weekday: "long", day: "numeric", month: "long" }));
@@ -269,62 +275,74 @@ function vistaInicio() {
     <section aria-label="Progreso académico">
       <p class="titular">${titular}</p>
       <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${porcentaje}"><span style="width:${porcentaje}%"></span></div>
-      <p class="meta">${hechas} de ${total} completadas, ${pendientes.length} pendientes</p>
-      ${progresoPorMateria()}
+      <p class="meta">${hechas} de ${total} completadas</p>
     </section>
     <h2>Actividades de hoy</h2>
     ${listaDeFilas(filasHoy, "No tenés actividades para hoy.")}
-    <h2>Tareas pendientes</h2>
-    ${listaDeFilas(pendientes.slice(0, 6).map((t) => filaTarea(t, false)), "No tenés tareas pendientes.")}
-    <h2>Próximos exámenes</h2>
-    ${listaDeFilas(examenesProximos().slice(0, 5).map((e) => filaExamen(e, false)), "No hay exámenes próximos.")}`;
+    <h2>Tareas pendientes de esta semana</h2>
+    <div class="tareas-panel">${listaDeFilas(pendientes.map((t) => filaTarea(t, false)), "No tenés tareas pendientes esta semana.")}</div>
+    <h2>Próximos exámenes de esta semana</h2>
+    ${listaDeFilas(examenes.map((e) => filaExamen(e, false)), "No hay exámenes próximos esta semana.")}`;
 }
 
-function progresoPorMateria() {
-  return datos.materias.map((materia) => {
-    const tareas = datos.tareas.filter((tarea) => tarea.materiaId === materia.id);
-    if (!tareas.length) return "";
-    const hechas = tareas.filter((tarea) => tarea.completada).length;
-    const porcentaje = Math.round((hechas / tareas.length) * 100);
-    return `<div class="mini" style="--c:${escaparHtml(materia.color)}"><span>${escaparHtml(materia.nombre)}</span>
-      <div class="barra chica"><span style="width:${porcentaje}%"></span></div><span class="meta">${hechas}/${tareas.length}</span></div>`;
+function sumarDias(fecha, cantidad) {
+  return new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + cantidad);
+}
+
+function desdeElLunes(fecha) {
+  return (fecha.getDay() + 6) % 7; // la semana empieza el lunes
+}
+
+function celdaCalendario(fecha, otroMes) {
+  const iso = fechaAIso(fecha);
+  const { tareas, examenes } = actividadesDelDia(iso);
+  const items = [
+    ...examenes.map((e) => ({ clase: "examen", titulo: `Examen: ${e.titulo}`, materiaId: e.materiaId })),
+    ...tareas.map((t) => ({ clase: t.completada ? "hecha" : "", titulo: t.titulo, materiaId: t.materiaId }))
+  ];
+  const maximo = modoCalendario === "semana" ? items.length : 3;
+  const chips = items.slice(0, maximo).map((item) => {
+    const materia = materiaPorId(item.materiaId);
+    return `<span class="chip ${item.clase}" style="--c:${escaparHtml(materia ? materia.color : "#5B6480")}">${escaparHtml(item.titulo)}</span>`;
   }).join("");
+  const resto = items.length > maximo ? `<span class="mas">+${items.length - maximo}</span>` : "";
+  const clases = ["cal-dia", otroMes ? "otro-mes" : "", iso === hoyIso() ? "hoy" : "", iso === diaSeleccionado ? "seleccionado" : ""].join(" ");
+  const nombre = fecha.toLocaleDateString("es-AR", { day: "numeric", month: "long" });
+  return `<button class="${clases}" data-accion="elegir-dia" data-fecha="${iso}" aria-label="${nombre}, ${items.length} actividades">
+    <span class="numero">${fecha.getDate()}</span><span class="chips">${chips}${resto}</span></button>`;
 }
 
 function vistaCalendario() {
-  const anio = mesVisible.getFullYear();
-  const mes = mesVisible.getMonth();
-  const diasDelMes = new Date(anio, mes + 1, 0).getDate();
-  const desfase = (new Date(anio, mes, 1).getDay() + 6) % 7; // la semana empieza el lunes
-  let celdas = DIAS_SEMANA.map((dia) => `<div class="dia-semana">${dia}</div>`).join("");
-  celdas += `<div class="cal-dia vacio"></div>`.repeat(desfase);
+  const semanal = modoCalendario === "semana";
+  const referencia = semanal ? isoAFecha(diaSeleccionado) : mesVisible;
+  const desfase = desdeElLunes(referencia);
+  const inicio = sumarDias(referencia, -desfase);
+  const diasDelMes = new Date(referencia.getFullYear(), referencia.getMonth() + 1, 0).getDate();
+  const total = semanal ? 7 : Math.ceil((desfase + diasDelMes) / 7) * 7;
 
-  for (let dia = 1; dia <= diasDelMes; dia++) {
-    const iso = fechaAIso(new Date(anio, mes, dia));
-    const { tareas, examenes } = actividadesDelDia(iso);
-    const items = [
-      ...examenes.map((e) => ({ clase: "examen", titulo: `Examen: ${e.titulo}`, materiaId: e.materiaId })),
-      ...tareas.map((t) => ({ clase: t.completada ? "hecha" : "", titulo: t.titulo, materiaId: t.materiaId }))
-    ];
-    const chips = items.slice(0, 3).map((item) => {
-      const materia = materiaPorId(item.materiaId);
-      return `<span class="chip ${item.clase}" style="--c:${escaparHtml(materia ? materia.color : "#5B6480")}">${escaparHtml(item.titulo)}</span>`;
-    }).join("");
-    const resto = items.length > 3 ? `<span class="mas">+${items.length - 3}</span>` : "";
-    const clases = ["cal-dia", iso === hoyIso() ? "hoy" : "", iso === diaSeleccionado ? "seleccionado" : ""].join(" ");
-    celdas += `<button class="${clases}" data-accion="elegir-dia" data-fecha="${iso}" aria-label="${dia}, ${items.length} actividades">
-      <span class="numero">${dia}</span><span class="chips">${chips}${resto}</span></button>`;
+  let celdas = DIAS_SEMANA.map((dia) => `<div class="dia-semana">${dia}</div>`).join("");
+  for (let i = 0; i < total; i++) {
+    const fecha = sumarDias(inicio, i);
+    celdas += celdaCalendario(fecha, !semanal && fecha.getMonth() !== referencia.getMonth());
   }
 
   const delDia = actividadesDelDia(diaSeleccionado);
   const filasDia = [...delDia.examenes.map((e) => filaExamen(e, true)), ...delDia.tareas.map((t) => filaTarea(t, true))];
-  const nombreMes = capitalizar(mesVisible.toLocaleDateString("es-AR", { month: "long", year: "numeric" }));
-  const navegacion = `<button class="boton" data-accion="mes-anterior" aria-label="Mes anterior">‹</button>
+  const corta = (fecha) => fecha.toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
+  const periodo = semanal
+    ? `${corta(inicio)} – ${corta(sumarDias(inicio, 6))}`
+    : capitalizar(mesVisible.toLocaleDateString("es-AR", { month: "long", year: "numeric" }));
+  const modos = [["mes", "Mes"], ["semana", "Semana"]].map(([modo, texto]) =>
+    `<button class="boton${modo === modoCalendario ? " primario" : ""}" data-accion="modo-calendario" data-modo="${modo}" aria-pressed="${modo === modoCalendario}">${texto}</button>`).join("");
+  const selector = (clase) => `<div class="barra-acciones selector-modo ${clase}">${modos}</div>`;
+  const navegacion = `<div class="nav-calendario">${selector("en-encabezado")}<div class="barra-acciones flechas">
+    <button class="boton" data-accion="periodo-anterior" aria-label="${semanal ? "Semana anterior" : "Mes anterior"}">‹</button>
     <button class="boton" data-accion="mes-hoy">Hoy</button>
-    <button class="boton" data-accion="mes-siguiente" aria-label="Mes siguiente">›</button>`;
+    <button class="boton" data-accion="periodo-siguiente" aria-label="${semanal ? "Semana siguiente" : "Mes siguiente"}">›</button></div></div>`;
 
-  return `${encabezado("Calendario", nombreMes, navegacion)}
-    <div class="cal">${celdas}</div>
+  return `${encabezado("Calendario", periodo, navegacion)}
+    <div class="cal${semanal ? " semanal" : ""}">${celdas}</div>
+    ${selector("bajo-agenda")}
     <h2>${capitalizar(formatearFecha(diaSeleccionado, { weekday: "long", day: "numeric", month: "long" }))}</h2>
     ${listaDeFilas(filasDia, "No hay actividades este día.")}
     <div class="barra-acciones" style="margin-top:1rem">${BOTON_NUEVA_TAREA}${BOTON_NUEVO_EXAMEN}</div>`;
@@ -462,13 +480,6 @@ function formularioMateria(materia) {
   });
 }
 
-const OPCIONES_REPETICION = [
-  { valor: "1", texto: "No se repite" },
-  { valor: "4", texto: "Todas las semanas, 4 veces" },
-  { valor: "8", texto: "Todas las semanas, 8 veces" },
-  { valor: "16", texto: "Todas las semanas, 16 veces (cuatrimestre)" }
-];
-
 function formularioTarea(tarea) {
   if (!hayMaterias()) return;
   const fechaInicial = vistaActual === "calendario" ? diaSeleccionado : hoyIso();
@@ -480,30 +491,19 @@ function formularioTarea(tarea) {
     { nombre: "prioridad", etiqueta: "Prioridad", tipo: "select", opciones: PRIORIDADES.map((p) => ({ valor: p.valor, texto: p.texto })) },
     { nombre: "descripcion", etiqueta: "Descripción o enlaces (consigna, material)", tipo: "textarea", opcional: true }
   ];
-  if (!tarea) campos.push({ nombre: "repeticiones", etiqueta: "Repetición", tipo: "select", opciones: OPCIONES_REPETICION });
   abrirFormulario({
     titulo: tarea ? "Editar tarea" : "Nueva tarea",
     campos,
-    valores: tarea || { tipo: TIPOS_TAREA[0], materiaId: datos.materias[0].id, fecha: fechaInicial, prioridad: "media", repeticiones: "1" },
+    valores: tarea || { tipo: TIPOS_TAREA[0], materiaId: datos.materias[0].id, fecha: fechaInicial, prioridad: "media" },
     alGuardar(valores) {
-      const { repeticiones, ...datosTarea } = valores;
-      if (tarea) Object.assign(tarea, estampar(datosTarea));
-      else crearTareasSemanales(datosTarea, Number(repeticiones));
+      if (tarea) Object.assign(tarea, estampar(valores));
+      else datos.tareas.push({ id: nuevoId(), completada: false, ...estampar(valores) });
       guardarYRenderizar();
     }
   });
 }
 
 /* Crea una tarea independiente por semana, desde la fecha elegida. */
-function crearTareasSemanales(base, veces) {
-  for (let semana = 0; semana < veces; semana++) {
-    const fecha = isoAFecha(base.fecha);
-    fecha.setDate(fecha.getDate() + 7 * semana);
-    datos.tareas.push({ id: nuevoId(), completada: false, ...estampar({ ...base, fecha: fechaAIso(fecha) }) });
-  }
-  if (veces > 1) mostrarAviso(`Se crearon ${veces} tareas semanales.`);
-}
-
 function formularioExamen(examen) {
   if (!hayMaterias()) return;
   const fechaInicial = vistaActual === "calendario" ? diaSeleccionado : hoyIso();
@@ -553,8 +553,23 @@ function eliminarElemento(coleccion, id, descripcion) {
 }
 
 /* ===== 8. Acciones y eventos ===== */
-function cambiarMes(cantidad) {
-  mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + cantidad, 1);
+function cambiarPeriodo(cantidad) {
+  if (modoCalendario === "semana") {
+    const fecha = sumarDias(isoAFecha(diaSeleccionado), cantidad * 7);
+    diaSeleccionado = fechaAIso(fecha);
+    mesVisible = primerDiaDelMes(fecha);
+  } else {
+    mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + cantidad, 1);
+  }
+  render();
+}
+
+function cambiarModoCalendario(modo) {
+  const elegido = isoAFecha(diaSeleccionado);
+  const enElMesVisible = elegido.getFullYear() === mesVisible.getFullYear() && elegido.getMonth() === mesVisible.getMonth();
+  if (modo === "semana" && modoCalendario === "mes" && !enElMesVisible) diaSeleccionado = fechaAIso(mesVisible);
+  if (modo === "mes" && modoCalendario === "semana") mesVisible = primerDiaDelMes(elegido);
+  modoCalendario = modo;
   render();
 }
 
@@ -575,7 +590,8 @@ const ACCIONES = {
   "deshacer": () => { accionDeshacer?.(); accionDeshacer = null; document.getElementById("aviso").hidden = true; },
   "nueva-clase": () => formularioClase(null),
   "editar-horario": ({ id }) => formularioClase(datos.horarios.find((c) => c.id === id)),
-  "eliminar-horario": ({ id }) => eliminarClase(id),
+  "editar-horarios-materia": ({ id }) => elegirHorario(id, "¿Qué horario querés editar?", "Editar", formularioClase),
+  "eliminar-horarios-materia": ({ id }) => elegirHorario(id, "¿Qué horario querés eliminar?", "Eliminar", (c) => eliminarClase(c.id), true),
   "pomodoro-iniciar": () => iniciarPomodoro(),
   "pomodoro-pausar": () => pausarPomodoro(),
   "pomodoro-reiniciar": () => reiniciarPomodoro(),
@@ -584,8 +600,9 @@ const ACCIONES = {
   "sincronizar": () => sincronizarAhora(),
   "exportar": () => exportarCopia(),
   "importar": () => document.getElementById("archivo-importacion").click(),
-  "mes-anterior": () => cambiarMes(-1),
-  "mes-siguiente": () => cambiarMes(1),
+  "periodo-anterior": () => cambiarPeriodo(-1),
+  "periodo-siguiente": () => cambiarPeriodo(1),
+  "modo-calendario": ({ modo }) => cambiarModoCalendario(modo),
   "mes-hoy": () => { mesVisible = primerDiaDelMes(new Date()); diaSeleccionado = hoyIso(); render(); },
   "elegir-dia": ({ fecha }) => { diaSeleccionado = fecha; render(); }
 };
@@ -625,4 +642,4 @@ document.addEventListener("change", (evento) => {
 cargarDatos();
 render();
 navigator.storage?.persist?.(); // pide al navegador que no borre los datos por falta de espacio
-iniciarSincronizacion(); 
+iniciarSincronizacion();

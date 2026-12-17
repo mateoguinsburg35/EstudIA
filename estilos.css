@@ -707,7 +707,8 @@ code {
 }
 
 .grilla {
-  --alto-hora: 3.2rem;
+  --alto-hora: 2rem;
+  padding-bottom: .6rem;
   display: flex;
   min-width: 36rem;
   border: 1px solid var(--linea);
@@ -913,9 +914,13 @@ code {
   overflow: hidden;
 }
 
-.cal-dia.vacio {
-  background: var(--fondo);
-  cursor: default;
+.cal-dia.otro-mes .numero,
+.cal-dia.otro-mes .chips {
+  opacity: .4;
+}
+
+.cal.semanal .cal-dia {
+  min-height: 14rem;
 }
 
 .cal-dia.seleccionado {
@@ -1119,6 +1124,32 @@ code {
   display: none;
 }
 
+.tareas-panel .lista {
+  display: grid;
+  gap: .6rem;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
+.tareas-panel .lista > li {
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--superficie);
+}
+
+.selector-modo.en-encabezado {
+  display: none;
+}
+
+.selector-modo.bajo-agenda {
+  margin-top: 1rem;
+}
+
+.selector-modo.bajo-agenda + h2 {
+  margin-top: 1.25rem;
+}
+
 /* ===== Adaptación a celulares ===== */
 @media (max-width: 760px) {
   .app {
@@ -1191,10 +1222,17 @@ code {
     display: none;
   }
 
-  .menu nav,
+  .menu nav {
+    display: contents;
+  }
+
   .menu-grupo,
   .sub-menu {
-    display: contents;
+    display: none;
+  }
+
+  .menu button.solo-movil {
+    display: flex;
   }
 
   .menu button {
@@ -1240,6 +1278,10 @@ code {
     min-height: 3.6rem;
   }
 
+  .cal.semanal .cal-dia {
+    min-height: 7rem;
+  }
+
   .chips {
     flex-direction: row;
     flex-wrap: wrap;
@@ -1282,6 +1324,62 @@ code {
   }
 }
 
+@media (max-width: 760px) {
+  .encabezado > :has(.nav-calendario) {
+    width: 100%;
+  }
+
+  .nav-calendario {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    width: 100%;
+  }
+
+  .nav-calendario .boton {
+    padding: .5rem .7rem;
+  }
+
+  .nav-calendario .flechas {
+    margin-left: auto;
+  }
+
+  .selector-modo.en-encabezado {
+    display: flex;
+  }
+
+  .selector-modo.bajo-agenda {
+    display: none;
+  }
+
+  /* La semana completa entra a lo ancho */
+  .grilla {
+    min-width: 0;
+  }
+
+  .grilla-horas {
+    flex-basis: 2.2rem;
+    font-size: .6rem;
+  }
+
+  .grilla-horas span {
+    right: .2rem;
+  }
+
+  .grilla .bloque {
+    left: 1px;
+    right: 1px;
+    padding: .1rem;
+    font-size: .55rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .grilla .bloque span {
+    font-size: .52rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1289,4 +1387,4 @@ code {
     transition: none !important;
     animation: none !important;
   }
-} 
+}
