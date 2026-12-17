@@ -117,7 +117,7 @@ function vistaHorario() {
   }).join("");
 
   const boton = `<button class="boton primario" data-accion="nueva-clase">Nueva clase</button>`;
-  return `${encabezado("Horario de cursada", "Tu semana de cursada", boton)}${avisoSinMaterias()}
+  return `${encabezado("Horario", "Tu semana de cursada", boton)}${avisoSinMaterias()}
     <div class="grilla-scroll"><div class="grilla"><div class="grilla-horas" style="--horas:${hasta - desde}">${etiquetasHoras}</div>${columnas}</div></div>
     <h2>Clases</h2>${listaDeFilas([...new Set(clasesOrdenadas().map((c) => c.materiaId))].map(filaMateriaHorario), "Todavía no cargaste clases.")}`;
 }

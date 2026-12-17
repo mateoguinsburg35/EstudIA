@@ -8,7 +8,7 @@
   --acento: #1F6B50;
   --sobre-acento: #F4F2EA;
   --alta: #B93A2B;
-  --media: #96600A;
+  --media: #E0AC00;
   --baja: #2C7A4B;
   --resaltador: #EBD58A;
   color-scheme: light;
@@ -205,6 +205,12 @@ main {
   margin-bottom: 1.5rem;
 }
 
+/* En Tareas y Exámenes el botón va siempre debajo del título y su descripción */
+.encabezado:has([data-accion="nueva-tarea"], [data-accion="nuevo-examen"]) {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 h1 {
   margin: 0;
   font-size: clamp(1.8rem, 4vw, 2.6rem);
@@ -381,7 +387,8 @@ dialog .dia-opcion input {
   left: 50%;
   bottom: 5.5rem;
   transform: translateX(-50%);
-  max-width: 90%;
+  width: min(28rem, calc(100% - 1.5rem));
+  justify-content: space-between;
   padding: .6rem 1rem;
   border-radius: 10px;
   background: var(--tinta);
@@ -390,6 +397,10 @@ dialog .dia-opcion input {
   display: flex;
   align-items: center;
   gap: .75rem;
+}
+
+#aviso .boton {
+  flex: 0 0 auto;
 }
 
 #aviso[hidden] {
@@ -644,9 +655,9 @@ code {
 .reloj {
   margin: 0 0 1rem;
   font-size: clamp(3rem, 12vw, 5rem);
-  font-weight: 800;
-  letter-spacing: -.03em;
-  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .ajustes {
@@ -993,7 +1004,7 @@ code {
 .logo-trazo {
   fill: none;
   stroke: var(--sobre-acento);
-  stroke-width: 2.4;
+  stroke-width: 1.8;
   stroke-linecap:round;
   stroke-linejoin: round;
 }
@@ -1376,7 +1387,7 @@ code {
 }
 
 /* ===== Personalidad: cuaderno de cursada ===== */
-h1, h2, .titular, .seccion > summary, .reloj, .detalle-titulo {
+h1, h2, .titular, .seccion > summary, .detalle-titulo {
   font-family: "Young Serif", Georgia, serif;
   font-weight: 400;
   letter-spacing: 0;
@@ -1474,4 +1485,11 @@ h1, h2, .titular, .seccion > summary, .reloj, .detalle-titulo {
   #pastilla {
     right: 6.75rem;
   }
+}
+
+/* Prioridad media en tema claro: fondo y borde amarillos, con texto oscuro para que se lea bien */
+:root[data-theme="light"] .prio-media {
+  color: var(--tinta);
+  background: color-mix(in srgb, var(--media) 24%, var(--superficie));
+  border-color: var(--media);
 }

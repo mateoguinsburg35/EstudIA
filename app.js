@@ -358,7 +358,7 @@ function vistaExamenes() {
 
 function vistaMaterias() {
   const filas = datos.materias.map((materia) => {
-    const cantidadTareas = datos.tareas.filter((t) => t.materiaId === materia.id).length;
+    const cantidadTareas = tareasPendientes().filter((t) => t.materiaId === materia.id).length;
     const cantidadExamenes = datos.examenes.filter((e) => e.materiaId === materia.id).length;
     const abierta = materia.id === materiaAbierta;
     return `<li class="fila tarjeta-materia${abierta ? " abierta" : ""}" style="--c:${escaparHtml(materia.color)}" data-accion="alternar-materia" data-id="${materia.id}">
