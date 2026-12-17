@@ -132,7 +132,7 @@ function vistaPomodoro() {
   const boton = pomodoro.activo
     ? `<button class="boton primario" data-accion="pomodoro-pausar">Pausar</button>`
     : `<button class="boton primario" data-accion="pomodoro-iniciar">Iniciar</button>`;
-  return `${encabezado("Pomodoro", "Temporizador Pomodoro cíclico, modo No molestar y sonido")}
+  return `${encabezado("Pomodoro", "Temporizador cíclico, modo No molestar y música de fondo")}
     <div class="panel"><p class="fase">${pomodoro.fase === "foco" ? "Estudio" : "Descanso"}</p>
       <p class="reloj" id="reloj" role="timer">${formatearReloj(restantePomodoroMs())}</p>
       <div class="barra-acciones">${boton}<button class="boton" data-accion="pomodoro-reiniciar">Reiniciar</button></div></div>
