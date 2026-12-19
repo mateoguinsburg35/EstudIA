@@ -11,11 +11,18 @@ const PESO_PRIORIDAD = { alta: 0, media: 1, baja: 2 };
 const TIPOS_TAREA = ["Tarea", "Trabajo práctico"];
 const COLORES_MATERIA = ["#3347E0", "#D6336C", "#1F8A5B", "#B36B00", "#7B3FE4", "#0E7C93", "#B5451B", "#5B6480"];
 const DIAS_SEMANA = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
+const REPETICIONES = [
+  { valor: "no", texto: "No se repite" },
+  { valor: "dia", texto: "Diariamente" },
+  { valor: "semana", texto: "Semanalmente" },
+  { valor: "mes", texto: "Mensualmente" },
+  { valor: "anio", texto: "Anualmente" }
+];
 
 /* ===== 2. Estado y almacenamiento ===== */
-const COLECCIONES = ["materias", "tareas", "examenes", "horarios"];
+const COLECCIONES = ["materias", "tareas", "examenes", "horarios", "eventos"];
 const CLAVE_META = "estudia:meta:v1"; // datos propios de este dispositivo (no se sincronizan)
-let datos = { materias: [], tareas: [], examenes: [], horarios: [], eliminados: {} };
+let datos = { materias: [], tareas: [], examenes: [], horarios: [], eventos: [], eliminados: {} };
 let vistaActual = "presentacion"; // lo primero que se ve es la presentación
 let mesVisible = primerDiaDelMes(new Date());
 let diaSeleccionado = hoyIso();
@@ -32,6 +39,7 @@ function cargarDatos() {
       datos.tareas = guardado.tareas || [];
       datos.examenes = guardado.examenes || [];
       datos.horarios = guardado.horarios || [];
+      datos.eventos = guardado.eventos || [];
       datos.eliminados = guardado.eliminados || {};
       asegurarMarcasDeModificacion();
     }
@@ -170,8 +178,72 @@ function examenesPasados() {
 function actividadesDelDia(iso) {
   return {
     tareas: datos.tareas.filter((tarea) => tarea.fecha === iso),
-    examenes: datos.examenes.filter((examen) => examen.fecha === iso)
+    examenes: datos.examenes.filter((examen) => examen.fecha === iso),
+    eventos: datos.eventos.filter((evento) => eventoOcurreEn(evento, iso))
+      .sort((a, b) => (a.inicio || "").localeCompare(b.inicio || ""))
   };
+}
+
+/* ===== Eventos del calendario (con o sin repetición) ===== */
+function diasEntre(isoA, isoB) {
+  return Math.round((isoAFecha(isoB) - isoAFecha(isoA)) / 86400000);
+}
+
+function diasDeEvento(evento) {
+  return String(evento.dias || "").split(",").filter(Boolean).map(Number);
+}
+
+function eventoOcurreEn(evento, iso) {
+  if (iso < evento.fecha || (evento.hasta && iso > evento.hasta)) return false;
+  if (iso === evento.fecha) return true;
+  const cada = Math.max(1, Number(evento.cada) || 1);
+  const inicio = isoAFecha(evento.fecha);
+  const fecha = isoAFecha(iso);
+  switch (evento.repite) {
+    case "dia":
+      return diasEntre(evento.fecha, iso) % cada === 0;
+    case "semana": {
+      const dias = diasDeEvento(evento);
+      const permitidos = dias.length ? dias : [desdeElLunes(inicio)];
+      const lunesInicio = fechaAIso(sumarDias(inicio, -desdeElLunes(inicio)));
+      const lunesFecha = fechaAIso(sumarDias(fecha, -desdeElLunes(fecha)));
+      return permitidos.includes(desdeElLunes(fecha)) && (diasEntre(lunesInicio, lunesFecha) / 7) % cada === 0;
+    }
+    case "mes": {
+      const meses = (fecha.getFullYear() - inicio.getFullYear()) * 12 + fecha.getMonth() - inicio.getMonth();
+      return fecha.getDate() === inicio.getDate() && meses % cada === 0;
+    }
+    case "anio":
+      return fecha.getMonth() === inicio.getMonth() && fecha.getDate() === inicio.getDate()
+        && (fecha.getFullYear() - inicio.getFullYear()) % cada === 0;
+    default:
+      return false;
+  }
+}
+
+function unirLista(items) {
+  return items.length > 1 ? `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}` : (items[0] || "");
+}
+
+function textoRepeticion(evento) {
+  const cada = Math.max(1, Number(evento.cada) || 1);
+  let texto;
+  if (evento.repite === "dia") texto = cada === 1 ? "Todos los días" : `Cada ${cada} días`;
+  else if (evento.repite === "semana") {
+    const dias = diasDeEvento(evento);
+    const nombres = unirLista((dias.length ? dias : [desdeElLunes(isoAFecha(evento.fecha))])
+      .sort((a, b) => a - b).map((dia) => NOMBRES_DIAS[dia].toLowerCase()));
+    texto = `${cada === 1 ? "Todas las semanas" : `Cada ${cada} semanas`}: ${nombres}`;
+  } else if (evento.repite === "mes") {
+    const dia = isoAFecha(evento.fecha).getDate();
+    texto = `${cada === 1 ? "Todos los meses" : `Cada ${cada} meses`} (día ${dia})`;
+  } else if (evento.repite === "anio") texto = cada === 1 ? "Todos los años" : `Cada ${cada} años`;
+  else return "No se repite";
+  return evento.hasta ? `${texto}, hasta ${formatearFecha(evento.hasta, { day: "numeric", month: "short", year: "numeric" })}` : texto;
+}
+
+function textoHoraEvento(evento) {
+  return evento.horario === "con" && evento.inicio ? `${evento.inicio} a ${evento.fin}` : "Todo el día";
 }
 
 /* ===== 5. Piezas de interfaz reutilizables ===== */
@@ -232,6 +304,14 @@ function filaExamen(examen, conControles) {
   </li>`;
 }
 
+function filaEvento(evento, conControles) {
+  return `<li class="fila">
+    <span class="marca-color" style="--c:${escaparHtml(evento.color)}" title="Evento"></span>
+    <div class="fila-texto"><strong>${escaparHtml(evento.titulo)}</strong>
+      <div class="meta"><span>${textoHoraEvento(evento)}</span><span>${escaparHtml(textoRepeticion(evento))}</span></div>${descripcionHtml(evento)}</div>
+    <div class="acciones">${conControles ? botonesEdicion("evento", evento.id) : `<span class="meta">Evento</span>`}</div></li>`;
+}
+
 function listaDeFilas(filas, mensajeVacio) {
   const contenido = filas.length ? filas.join("") : `<li class="vacio-lista">${mensajeVacio}</li>`;
   return `<ul class="lista">${contenido}</ul>`;
@@ -241,6 +321,7 @@ function encabezado(titulo, subtitulo, botones = "") {
   return `<header class="encabezado"><div><h1>${titulo}</h1><div class="subtitulo">${subtitulo}</div></div><div class="barra-acciones">${botones}</div></header>`;
 }
 
+const BOTON_NUEVO_EVENTO = `<button class="boton primario" data-accion="nuevo-evento">Nuevo evento</button>`;
 const BOTON_NUEVA_TAREA = `<button class="boton primario" data-accion="nueva-tarea">Nueva tarea</button>`;
 const BOTON_NUEVO_EXAMEN = `<button class="boton primario" data-accion="nuevo-examen">Nuevo examen</button>`;
 
@@ -268,7 +349,7 @@ function vistaInicio() {
   const examenes = examenesProximos().filter(deLaSemana);
   const titular = total ? `Completaste el ${porcentaje} % de tus tareas` : "No tenés tareas para esta semana";
 
-  const filasHoy = [...clasesDeHoy().map((c) => filaClase(c, false)), ...hoy.examenes.map((e) => filaExamen(e, false)), ...hoy.tareas.map((t) => filaTarea(t, false))];
+  const filasHoy = [...clasesDeHoy().map((c) => filaClase(c, false)), ...hoy.eventos.map((e) => filaEvento(e, false)), ...hoy.examenes.map((e) => filaExamen(e, false)), ...hoy.tareas.map((t) => filaTarea(t, false))];
   const fechaHoy = capitalizar(formatearFecha(hoyIso(), { weekday: "long", day: "numeric", month: "long" }));
 
   return `${encabezado("Panel diario", fechaHoy)}${avisoSinMaterias()}${avisoDeCopia()}
@@ -295,15 +376,17 @@ function desdeElLunes(fecha) {
 
 function celdaCalendario(fecha, otroMes) {
   const iso = fechaAIso(fecha);
-  const { tareas, examenes } = actividadesDelDia(iso);
+  const { tareas, examenes, eventos } = actividadesDelDia(iso);
   const items = [
     ...examenes.map((e) => ({ clase: "examen", titulo: `Examen: ${e.titulo}`, materiaId: e.materiaId })),
+    ...eventos.map((e) => ({ clase: "evento", titulo: e.horario === "con" && e.inicio ? `${e.inicio} ${e.titulo}` : e.titulo, color: e.color })),
     ...tareas.map((t) => ({ clase: t.completada ? "hecha" : "", titulo: t.titulo, materiaId: t.materiaId }))
   ];
   const maximo = modoCalendario === "semana" ? items.length : 3;
   const chips = items.slice(0, maximo).map((item) => {
     const materia = materiaPorId(item.materiaId);
-    return `<span class="chip ${item.clase}" style="--c:${escaparHtml(materia ? materia.color : "#5B6480")}">${escaparHtml(item.titulo)}</span>`;
+    const color = item.color ?? (materia ? materia.color : "#5B6480");
+    return `<span class="chip ${item.clase}" style="--c:${escaparHtml(color)}">${escaparHtml(item.titulo)}</span>`;
   }).join("");
   const resto = items.length > maximo ? `<span class="mas">+${items.length - maximo}</span>` : "";
   const clases = ["cal-dia", otroMes ? "otro-mes" : "", iso === hoyIso() ? "hoy" : "", iso === diaSeleccionado ? "seleccionado" : ""].join(" ");
@@ -327,7 +410,7 @@ function vistaCalendario() {
   }
 
   const delDia = actividadesDelDia(diaSeleccionado);
-  const filasDia = [...delDia.examenes.map((e) => filaExamen(e, true)), ...delDia.tareas.map((t) => filaTarea(t, true))];
+  const filasDia = [...delDia.eventos.map((e) => filaEvento(e, true)), ...delDia.examenes.map((e) => filaExamen(e, true)), ...delDia.tareas.map((t) => filaTarea(t, true))];
   const corta = (fecha) => fecha.toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
   const periodo = semanal
     ? `${corta(inicio)} – ${corta(sumarDias(inicio, 6))}`
@@ -345,7 +428,7 @@ function vistaCalendario() {
     ${selector("bajo-agenda")}
     <h2>${capitalizar(formatearFecha(diaSeleccionado, { weekday: "long", day: "numeric", month: "long" }))}</h2>
     ${listaDeFilas(filasDia, "No hay actividades este día.")}
-    <div class="barra-acciones" style="margin-top:1rem">${BOTON_NUEVA_TAREA}${BOTON_NUEVO_EXAMEN}</div>`;
+    <div class="barra-acciones" style="margin-top:1rem">${BOTON_NUEVO_EVENTO}${BOTON_NUEVA_TAREA}${BOTON_NUEVO_EXAMEN}</div>`;
 }
 
 function vistaTareas() {
@@ -402,6 +485,7 @@ function vistaDatos() {
 }
 
 function render() {
+  datos.eventos ??= []; // por si los datos llegan de una versión sin eventos
   document.querySelectorAll(".menu nav [data-vista]").forEach((boton) => {
     const activa = boton.dataset.vista === vistaActual;
     boton.classList.toggle("activa", activa);
@@ -414,12 +498,16 @@ function render() {
 /* ===== 7. Formularios (ventana de diálogo) ===== */
 function abrirFormulario({ titulo, mensaje = "", campos = [], valores = {}, textoBoton = "Guardar", peligro = false, alGuardar }) {
   const dialogo = document.getElementById("dialogo");
+  /* Un campo con "mostrarSi" solo se ve (y se envía) cuando otro campo tiene alguno de esos valores. */
+  const envolver = (campo, html) => campo.mostrarSi
+    ? `<div class="condicional" data-depende="${campo.mostrarSi.campo}" data-valores="${campo.mostrarSi.valores.join(",")}">${html}</div>`
+    : html;
   const camposHtml = campos.map((campo) => {
     const valor = valores[campo.nombre] ?? "";
     if (campo.tipo === "dias") {
       const marcados = Array.isArray(valor) ? valor : [];
-      return `<fieldset class="dias"><legend>${campo.etiqueta}</legend><div class="dias-opciones">${campo.opciones.map((o) =>
-        `<label class="dia-opcion"><input type="checkbox" name="${campo.nombre}" value="${escaparHtml(o.valor)}" aria-label="${escaparHtml(o.texto)}"${marcados.includes(o.valor) ? " checked" : ""}><span>${escaparHtml(o.texto.slice(0, 3))}</span></label>`).join("")}</div></fieldset>`;
+      return envolver(campo, `<fieldset class="dias"><legend>${campo.etiqueta}</legend><div class="dias-opciones">${campo.opciones.map((o) =>
+        `<label class="dia-opcion"><input type="checkbox" name="${campo.nombre}" value="${escaparHtml(o.valor)}" aria-label="${escaparHtml(o.texto)}"${marcados.includes(o.valor) ? " checked" : ""}><span>${escaparHtml(o.texto.slice(0, 3))}</span></label>`).join("")}</div></fieldset>`);
     }
     const requerido = campo.opcional ? "" : " required";
     let control;
@@ -429,16 +517,27 @@ function abrirFormulario({ titulo, mensaje = "", campos = [], valores = {}, text
     } else if (campo.tipo === "textarea") {
       control = `<textarea name="${campo.nombre}" rows="3" maxlength="1500">${escaparHtml(valor)}</textarea>`;
     } else {
-      control = `<input name="${campo.nombre}" type="${campo.tipo}" value="${escaparHtml(valor)}"${requerido}${campo.tipo === "text" ? ' maxlength="80" autocomplete="off"' : ""}>`;
+      control = `<input name="${campo.nombre}" type="${campo.tipo}" value="${escaparHtml(valor)}"${requerido}${campo.tipo === "text" ? ' maxlength="80" autocomplete="off"' : ""}${campo.min !== undefined ? ` min="${campo.min}"` : ""}${campo.max !== undefined ? ` max="${campo.max}"` : ""}>`;
     }
-    return `<label>${campo.etiqueta}${control}</label>`;
+    return envolver(campo, `<label>${campo.etiqueta}${control}</label>`);
   }).join("");
 
   dialogo.innerHTML = `<form><h2>${titulo}</h2>${mensaje ? `<p>${mensaje}</p>` : ""}${camposHtml}
     <div class="acciones-dialogo"><button type="button" class="boton" data-accion="cerrar-dialogo">Cancelar</button>
     <button class="boton ${peligro ? "eliminar" : "primario"}">${textoBoton}</button></div></form>`;
 
-  dialogo.querySelector("form").addEventListener("submit", (evento) => {
+  const formularioActual = dialogo.querySelector("form");
+  const actualizarCondicionales = () => {
+    formularioActual.querySelectorAll(".condicional").forEach((caja) => {
+      const visible = caja.dataset.valores.split(",").includes(formularioActual.elements[caja.dataset.depende].value);
+      caja.hidden = !visible;
+      caja.querySelectorAll("input, select, textarea").forEach((control) => { control.disabled = !visible; });
+    });
+  };
+  formularioActual.addEventListener("change", actualizarCondicionales);
+  actualizarCondicionales();
+
+  formularioActual.addEventListener("submit", (evento) => {
     evento.preventDefault();
     const formulario = new FormData(evento.target);
     const valoresIngresados = Object.fromEntries(formulario);
@@ -501,6 +600,58 @@ function formularioTarea(tarea) {
       guardarYRenderizar();
     }
   });
+}
+
+function formularioEvento(evento, previos, mensaje) {
+  const fechaInicial = vistaActual === "calendario" ? diaSeleccionado : hoyIso();
+  const porDefecto = {
+    titulo: "", fecha: fechaInicial, horario: "con", inicio: "09:00", fin: "10:00", repite: "no", cada: "1",
+    dias: [String(desdeElLunes(isoAFecha(fechaInicial)))], hasta: "",
+    color: COLORES_MATERIA[datos.eventos.length % COLORES_MATERIA.length], descripcion: ""
+  };
+  const actual = evento ? {
+    ...evento, cada: String(evento.cada || 1), inicio: evento.inicio || porDefecto.inicio, fin: evento.fin || porDefecto.fin,
+    dias: diasDeEvento(evento).length ? diasDeEvento(evento).map(String) : [String(desdeElLunes(isoAFecha(evento.fecha)))]
+  } : porDefecto;
+  abrirFormulario({
+    titulo: evento ? "Editar evento" : "Nuevo evento",
+    mensaje: mensaje || (evento && evento.repite !== "no" ? "Los cambios se aplican a todas las repeticiones." : ""),
+    campos: [
+      { nombre: "titulo", etiqueta: "Título", tipo: "text" },
+      { nombre: "fecha", etiqueta: "Fecha (o primera fecha si se repite)", tipo: "date" },
+      { nombre: "horario", etiqueta: "Horario", tipo: "select", opciones: [{ valor: "con", texto: "A una hora determinada" }, { valor: "todo", texto: "Todo el día" }] },
+      { nombre: "inicio", etiqueta: "Desde", tipo: "time", mostrarSi: { campo: "horario", valores: ["con"] } },
+      { nombre: "fin", etiqueta: "Hasta", tipo: "time", mostrarSi: { campo: "horario", valores: ["con"] } },
+      { nombre: "repite", etiqueta: "Repetición", tipo: "select", opciones: REPETICIONES.map((r) => ({ valor: r.valor, texto: r.texto })) },
+      { nombre: "cada", etiqueta: "Cada cuántos períodos (1 = siempre, 2 = uno por medio…)", tipo: "number", min: 1, max: 99, mostrarSi: { campo: "repite", valores: ["dia", "semana", "mes", "anio"] } },
+      { nombre: "dias", etiqueta: "Días de la semana", tipo: "dias", opciones: NOMBRES_DIAS.map((nombre, i) => ({ valor: String(i), texto: nombre })), mostrarSi: { campo: "repite", valores: ["semana"] } },
+      { nombre: "hasta", etiqueta: "Repetir hasta (opcional)", tipo: "date", opcional: true, mostrarSi: { campo: "repite", valores: ["dia", "semana", "mes", "anio"] } },
+      { nombre: "color", etiqueta: "Color", tipo: "color" },
+      { nombre: "descripcion", etiqueta: "Descripción o enlaces", tipo: "textarea", opcional: true }
+    ],
+    valores: { ...actual, ...(previos || {}) },
+    alGuardar: (valores) => guardarEvento(evento, valores)
+  });
+}
+
+function guardarEvento(evento, valores) {
+  const conHora = valores.horario === "con";
+  const repite = valores.repite;
+  const error = (texto) => formularioEvento(evento, valores, `<span class="vencida" role="alert">${texto}</span>`);
+  if (conHora && valores.fin <= valores.inicio) return error("La hora de fin tiene que ser posterior a la de inicio.");
+  if (repite === "semana" && !valores.dias.length) return error("Elegí al menos un día de la semana.");
+  if (repite !== "no" && valores.hasta && valores.hasta < valores.fecha) return error("La repetición no puede terminar antes de la primera fecha.");
+  const cambios = estampar({
+    titulo: valores.titulo, fecha: valores.fecha, horario: valores.horario,
+    inicio: conHora ? valores.inicio : "", fin: conHora ? valores.fin : "",
+    repite, cada: repite === "no" ? 1 : Math.min(99, Math.max(1, Math.round(Number(valores.cada)) || 1)),
+    dias: repite === "semana" ? [...valores.dias].sort().join(",") : "",
+    hasta: repite === "no" ? "" : (valores.hasta || ""),
+    color: valores.color, descripcion: valores.descripcion || ""
+  });
+  if (evento) Object.assign(evento, cambios);
+  else datos.eventos.push({ id: nuevoId(), ...cambios });
+  guardarYRenderizar();
 }
 
 /* Crea una tarea independiente por semana, desde la fecha elegida. */
@@ -584,6 +735,9 @@ const ACCIONES = {
   "nueva-tarea": () => formularioTarea(null),
   "editar-tarea": ({ id }) => formularioTarea(datos.tareas.find((t) => t.id === id)),
   "eliminar-tarea": ({ id }) => eliminarElemento("tareas", id, "la tarea"),
+  "nuevo-evento": () => formularioEvento(null),
+  "editar-evento": ({ id }) => formularioEvento(datos.eventos.find((e) => e.id === id)),
+  "eliminar-evento": ({ id }) => eliminarElemento("eventos", id, "el evento"),
   "nuevo-examen": () => formularioExamen(null),
   "editar-examen": ({ id }) => formularioExamen(datos.examenes.find((e) => e.id === id)),
   "eliminar-examen": ({ id }) => eliminarElemento("examenes", id, "el examen"),
