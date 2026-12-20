@@ -6,7 +6,8 @@ EstudIA es una app para estudiantes que reúne materias, tareas, exámenes, even
 
 **Probala acá:** https://mateoguinsburg35.github.io/EstudIA/
 
-<!-- Agregá una captura de la presentación y otra del panel: ![EstudIA](img/captura.png) -->
+![Presentación de EstudIA](img/captura-presentacion.png)
+![Panel diario de EstudIA](img/captura-panel.png)
 
 ## Instalala
 
