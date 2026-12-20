@@ -517,7 +517,7 @@ function abrirFormulario({ titulo, mensaje = "", campos = [], valores = {}, text
     } else if (campo.tipo === "textarea") {
       control = `<textarea name="${campo.nombre}" rows="3" maxlength="1500">${escaparHtml(valor)}</textarea>`;
     } else {
-      control = `<input name="${campo.nombre}" type="${campo.tipo}" value="${escaparHtml(valor)}"${requerido}${campo.tipo === "text" ? ' maxlength="80" autocomplete="off"' : ""}${campo.min !== undefined ? ` min="${campo.min}"` : ""}${campo.max !== undefined ? ` max="${campo.max}"` : ""}>`;
+      control = `<input name="${campo.nombre}" type="${campo.tipo}" value="${escaparHtml(valor)}"${requerido}${campo.tipo === "text" ? ' maxlength="80" autocomplete="off"' : ""}${campo.min !== undefined ? ` min="${campo.min}"` : ""}${campo.max !== undefined ? ` max="${campo.max}"` : ""}${campo.modo ? ` inputmode="${campo.modo}"` : ""}>`;
     }
     return envolver(campo, `<label>${campo.etiqueta}${control}</label>`);
   }).join("");

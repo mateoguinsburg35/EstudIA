@@ -74,23 +74,60 @@ async function sincronizarAhora() {
   }
 }
 
+/* Inicio de sesión con un código que llega por correo: no depende de abrir un enlace,
+   así que funciona igual dentro de la app instalada. */
+const SEGUNDOS_ENTRE_CODIGOS = 60;
+let ultimoCodigo = { email: "", momento: 0 };
+
 function formularioInicioSesion() {
   abrirFormulario({
     titulo: "Iniciar sesión",
-    mensaje: "Te enviamos un enlace por correo. Abrilo en este mismo navegador.",
+    mensaje: "Te enviamos un código por correo para entrar. Si no lo ves, revisá la carpeta de spam.",
     campos: [{ nombre: "email", etiqueta: "Correo electrónico", tipo: "email" }],
-    textoBoton: "Enviar enlace",
-    alGuardar: enviarEnlaceDeAcceso
+    textoBoton: "Enviar código",
+    alGuardar: enviarCodigoDeAcceso
   });
 }
 
-async function enviarEnlaceDeAcceso({ email }) {
+function formularioCodigo(email, mensaje) {
+  abrirFormulario({
+    titulo: "Ingresá el código",
+    mensaje: mensaje || `Enviamos un código a ${escaparHtml(email)}. Se usa una sola vez y vence en un rato.`,
+    campos: [{ nombre: "codigo", etiqueta: "Código", tipo: "text", modo: "numeric" }],
+    textoBoton: "Entrar",
+    alGuardar: ({ codigo }) => verificarCodigo(email, codigo)
+  });
+}
+
+async function enviarCodigoDeAcceso({ email }) {
   if (location.protocol === "file:") {
     mostrarAviso("Para iniciar sesión, la app tiene que abrirse desde una dirección web (https), no desde un archivo local.");
     return;
   }
-  const { error } = await clienteSupabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-  mostrarAviso(error ? `No se pudo enviar el enlace: ${error.message}` : "Listo, revisá tu correo.");
+  // Se espera un minuto entre pedidos para no agotar el límite de correos.
+  const espera = Math.ceil((ultimoCodigo.momento + SEGUNDOS_ENTRE_CODIGOS * 1000 - Date.now()) / 1000);
+  if (espera > 0) {
+    if (ultimoCodigo.email === email) formularioCodigo(email, `Ya te enviamos un código. Podés pedir otro en ${espera} segundos.`);
+    else mostrarAviso(`Esperá ${espera} segundos para pedir otro código.`);
+    return;
+  }
+  const { error } = await clienteSupabase.auth.signInWithOtp({ email });
+  if (error) {
+    const limite = String(error.message).toLowerCase().includes("rate limit");
+    mostrarAviso(limite ? "Se alcanzó el límite de envíos. Esperá un rato e intentá de nuevo." : `No se pudo enviar el código: ${error.message}`);
+    return;
+  }
+  ultimoCodigo = { email, momento: Date.now() };
+  formularioCodigo(email);
+}
+
+async function verificarCodigo(email, codigo) {
+  const { error } = await clienteSupabase.auth.verifyOtp({ email, token: codigo.replace(/\D/g, ""), type: "email" });
+  if (error) {
+    formularioCodigo(email, `<span class="vencida" role="alert">El código es incorrecto o ya venció.</span>`);
+    return;
+  }
+  mostrarAviso("Sesión iniciada.");
 }
 
 async function cerrarSesion() {
