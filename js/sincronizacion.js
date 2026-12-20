@@ -102,7 +102,7 @@ async function cerrarSesion() {
 function seccionSincronizacion() {
   let cuerpo;
   if (!sincronizacionConfigurada()) {
-    cuerpo = `<p class="meta">La sincronización no está configurada. Completá <code>configuracion.js</code> con los datos de tu proyecto de Supabase.</p>`;
+    cuerpo = `<p class="meta">La sincronización no está configurada. Completá <code>js/configuracion.js</code> con los datos de tu proyecto de Supabase.</p>`;
   } else if (!sesion) {
     cuerpo = `<p>Iniciá sesión para tener los mismos datos en el celular y en la computadora.</p>
       <button class="boton primario" data-accion="iniciar-sesion">Iniciar sesión</button>`;

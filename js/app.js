@@ -442,12 +442,12 @@ function vistaExamenes() {
 function vistaMaterias() {
   const filas = datos.materias.map((materia) => {
     const cantidadTareas = tareasPendientes().filter((t) => t.materiaId === materia.id).length;
-    const cantidadExamenes = datos.examenes.filter((e) => e.materiaId === materia.id).length;
+    const cantidadExamenes = examenesProximos().filter((e) => e.materiaId === materia.id).length;
     const abierta = materia.id === materiaAbierta;
     return `<li class="fila tarjeta-materia${abierta ? " abierta" : ""}" style="--c:${escaparHtml(materia.color)}" data-accion="alternar-materia" data-id="${materia.id}">
       <span class="marca-color" style="--c:${escaparHtml(materia.color)}"></span>
       <div class="fila-texto"><button class="nombre-materia" data-accion="alternar-materia" data-id="${materia.id}" aria-expanded="${abierta}"><strong>${escaparHtml(materia.nombre)}</strong></button>
-        <div class="meta"><span>${cantidadTareas} tareas</span><span>${cantidadExamenes} exámenes</span></div></div>
+        <div class="meta"><span>${cantidadTareas} ${cantidadTareas === 1 ? "tarea pendiente" : "tareas pendientes"}</span><span>${cantidadExamenes} ${cantidadExamenes === 1 ? "examen próximo" : "exámenes próximos"}</span></div></div>
       <div class="acciones">${botonesEdicion("materia", materia.id)}</div></li>${abierta ? detalleMateria(materia) : ""}`;
   });
   const boton = `<button class="boton primario" data-accion="nueva-materia">Nueva materia</button>`;
