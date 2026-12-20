@@ -288,10 +288,11 @@ function vistaPomodoro() {
       <label>Duración del bloque de descanso (minutos)
         <input type="number" min="1" max="240" step="1" data-ajuste="minutosDescanso" value="${pomodoro.minutosDescanso}"></label>
       <label>Sonido de fondo<select data-ajuste="ruido">${opcionesHtml(sonidos, pomodoro.ruido)}</select></label>
-      <label class="control-volumen">Volumen
-        <span class="volumen-fila">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-          <input type="range" min="0" max="100" step="1" data-ajuste="volumen" value="${Math.round(volumenGuardado() * 100)}" style="--p:${Math.round(volumenGuardado() * 100)}%" aria-label="Volumen">
+      <label class="control-volumen" for="control-volumen">Volumen
+        <span class="volumen-fila${volumenGuardado() === 0 ? " silenciado" : ""}">
+          <button type="button" class="silenciar" data-silenciar aria-label="Silenciar o volver a activar el sonido">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="ondas" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="equis" d="m16 9.5 5 5M21 9.5l-5 5"/></svg></button>
+          <input type="range" id="control-volumen" min="0" max="100" step="1" data-ajuste="volumen" value="${Math.round(volumenGuardado() * 100)}" style="--p:${Math.round(volumenGuardado() * 100)}%" aria-label="Volumen">
           <output id="valor-volumen">${Math.round(volumenGuardado() * 100)} %</output></span></label>
       <label class="fila-casilla"><input type="checkbox" data-ajuste="noMolestar"${pomodoro.noMolestar ? " checked" : ""}>
         No molestar: ocultar los avisos mientras estudiás</label></div>`;
@@ -303,16 +304,32 @@ function normalizarMinutos(valor, respaldo) {
   return Math.min(240, numero);
 }
 
-/* La barra de volumen se aplica mientras se mueve, sin redibujar la pantalla. */
-document.addEventListener("input", (evento) => {
-  const control = evento.target;
-  if (control.dataset?.ajuste !== "volumen") return;
-  const volumen = Number(control.value) / 100;
+/* Refleja el volumen en la barra, el porcentaje y el ícono del parlante. */
+function mostrarVolumen(volumen) {
+  const control = document.getElementById("control-volumen");
+  if (!control) return;
+  const porcentaje = Math.round(volumen * 100);
+  control.value = porcentaje;
+  control.style.setProperty("--p", `${porcentaje}%`);
+  document.getElementById("valor-volumen").textContent = `${porcentaje} %`;
+  control.closest(".volumen-fila").classList.toggle("silenciado", porcentaje === 0);
+}
+
+/* Se recuerda el último volumen con sonido para poder volver a él al quitar el silencio. */
+function cambiarVolumen(volumen) {
   aplicarVolumen(volumen);
-  guardarMeta({ volumen });
-  control.style.setProperty("--p", `${control.value}%`);
-  const valor = document.getElementById("valor-volumen");
-  if (valor) valor.textContent = `${control.value} %`;
+  guardarMeta(volumen > 0 ? { volumen, volumenPrevio: volumen } : { volumen });
+  mostrarVolumen(volumen);
+}
+
+document.addEventListener("input", (evento) => {
+  if (evento.target.dataset?.ajuste === "volumen") cambiarVolumen(Number(evento.target.value) / 100);
+});
+
+document.addEventListener("click", (evento) => {
+  if (!evento.target.closest("[data-silenciar]")) return;
+  const previo = leerMeta().volumenPrevio;
+  cambiarVolumen(volumenGuardado() > 0 ? 0 : (typeof previo === "number" && previo > 0 ? previo : VOLUMEN_POR_DEFECTO));
 });
 
 document.addEventListener("change", (evento) => {

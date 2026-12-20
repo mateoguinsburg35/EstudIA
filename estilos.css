@@ -700,6 +700,42 @@ code {
   background: var(--fondo);
 }
 
+.silenciar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0 -.25rem 0 -.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.silenciar:hover {
+  background: color-mix(in srgb, var(--acento) 14%, transparent);
+}
+
+.silenciar:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
+}
+
+.volumen-fila .equis,
+.volumen-fila.silenciado .ondas {
+  display: none;
+}
+
+.volumen-fila.silenciado .equis {
+  display: inline;
+}
+
+.volumen-fila.silenciado .silenciar svg {
+  stroke: var(--suave);
+}
+
 .volumen-fila svg {
   flex: none;
   width: 1.25rem;
