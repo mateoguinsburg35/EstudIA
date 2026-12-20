@@ -140,14 +140,14 @@ function capitalizar(texto) {
 }
 
 /* Con "No molestar" activo se retienen los avisos, salvo los que traen un "Deshacer". */
-function mostrarAviso(texto, deshacer) {
+function mostrarAviso(texto, deshacer, duracion) {
   if (enModoNoMolestar() && !deshacer) { pomodoro.avisos.push(texto); return; }
   const aviso = document.getElementById("aviso");
   accionDeshacer = deshacer || null;
   aviso.innerHTML = `<span>${escaparHtml(texto)}</span>${deshacer ? `<button class="boton chico" data-accion="deshacer">Deshacer</button>` : ""}`;
   aviso.hidden = false;
   clearTimeout(temporizadorAviso);
-  temporizadorAviso = setTimeout(() => { aviso.hidden = true; accionDeshacer = null; }, deshacer ? 7000 : 3500);
+  temporizadorAviso = setTimeout(() => { aviso.hidden = true; accionDeshacer = null; }, deshacer ? 7000 : (duracion || 3500));
 }
 
 /* ===== 4. Consultas sobre los datos ===== */
@@ -481,7 +481,7 @@ const VISTAS = {
 };
 
 function vistaDatos() {
-  return `${encabezado("Configuración", "Sincronización y copias de seguridad")}${seccionSincronizacion()}${seccionCopias()}`;
+  return `${encabezado("Configuración", "Sincronización, recordatorios y copias de seguridad")}${seccionSincronizacion()}${seccionRecordatorios()}${seccionInstalacion()}${seccionCopias()}`;
 }
 
 function render() {

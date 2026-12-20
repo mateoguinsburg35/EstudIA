@@ -682,7 +682,8 @@ code {
   font: inherit;
 }
 
-.ajustes .fila-casilla {
+.ajustes .fila-casilla,
+.panel .fila-casilla {
   display: flex;
   align-items: center;
   gap: .6rem;

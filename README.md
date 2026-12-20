@@ -6,8 +6,7 @@ EstudIA es una app para estudiantes que reúne materias, tareas, exámenes, even
 
 **Probala acá:** https://mateoguinsburg35.github.io/EstudIA/
 
-![Presentación de EstudIA](img/captura-presentacion.png)
-![Panel diario de EstudIA](img/captura-panel.png)
+<!-- Agregá una captura de la presentación y otra del panel: ![EstudIA](img/captura.png) -->
 
 ## Instalala
 
@@ -31,8 +30,8 @@ Una vez instalada se abre en su propia ventana, con su ícono, y sigue funcionan
 - **Nueva actividad:** un solo formulario para crear una tarea, un examen o un evento. Los eventos pueden ser de todo el día o con hora, y repetirse a diario, por semana (eligiendo los días), por mes o por año.
 - **Horario semanal:** tu cursada en una grilla, con clases que se repiten varios días y aviso si hay superposiciones.
 - **Pomodoro:** bloques de estudio y descanso configurables, modo *No molestar* y música lofi de fondo con crossfade entre pistas y control de volumen.
-- **Recordatorios:** notificaciones para entregas y exámenes que se acercan.
-- **Funciona sin conexión:** la app y la música se guardan en el dispositivo.
+- **Recordatorios:** al abrir la app, un aviso te resume las entregas vencidas, las de hoy y las de mañana, y los exámenes de los próximos días. Aparece una vez por día y se puede desactivar.
+- **Funciona sin conexión:** la app y la música que ya escuchaste quedan guardadas en el dispositivo.
 - **Tema claro y oscuro:** usa el del sistema o el que elijas.
 - **Deshacer:** al eliminar algo podés recuperarlo al instante.
 - **Copia de seguridad:** exportá e importá todos tus datos en un archivo.
@@ -45,7 +44,6 @@ Los datos se guardan en tu dispositivo (`localStorage`). Si querés, podés inic
 
 - HTML, CSS y JavaScript puro, sin frameworks ni pasos de compilación.
 - PWA: Web App Manifest y Service Worker para instalarla y usarla sin conexión.
-- Notifications API para los recordatorios.
 - Web Audio API para la música y el crossfade.
 - Supabase para el inicio de sesión y la sincronización (opcional).
 - Alojada en GitHub Pages.
@@ -56,7 +54,7 @@ Los datos se guardan en tu dispositivo (`localStorage`). Si querés, podés inic
 EstudIA/
 ├── index.html
 ├── manifest.json            Datos de la app instalable (nombre, colores, íconos)
-├── sw.js                    Service Worker: modo sin conexión y recordatorios
+├── sw.js                    Service Worker: modo sin conexión
 ├── css/
 │   └── estilos.css          Estilos y temas claro/oscuro
 ├── js/
@@ -68,9 +66,11 @@ EstudIA/
 │   ├── filtros.js           Búsqueda y filtros de tareas y exámenes
 │   ├── presentacion.js      Página de presentación
 │   ├── pomodoro.js          Temporizador, No molestar y música
+│   ├── recordatorios.js     Aviso diario de entregas y exámenes
+│   ├── pwa.js               Registro del Service Worker e instalación
 │   └── app.js               Lógica principal y pantallas
 ├── audio/                   Pistas lofi del Pomodoro
-└── img/                     Logo e íconos de la app
+└── img/                     Logo e íconos de la app (192, 512, maskable y Apple)
 ```
 
 Los scripts se cargan en el orden en que aparecen en `index.html`; `app.js` va último.
@@ -84,6 +84,13 @@ python -m http.server 8000
 ```
 
 y abrí http://localhost:8000. También sirve la extensión *Live Server* de VS Code. Si cambiás archivos y no ves los cambios, recargá sin caché (Ctrl+F5), porque el Service Worker guarda una copia de la app.
+
+## Notas para desarrollo
+
+- **Modo sin conexión:** `sw.js` pide primero los archivos a internet y, si no hay conexión, usa la copia guardada. Si agregás un archivo nuevo al proyecto, sumalo a la lista `ARCHIVOS` de `sw.js`.
+- **Música:** se guarda la primera vez que suena. Si reemplazás una pista por otra con el mismo nombre, subí el número de `CACHE_AUDIO` en `sw.js` para que los dispositivos descarguen la nueva.
+- **Actualizaciones:** al publicar cambios, la app instalada los toma la próxima vez que se abre.
+- **Íconos:** los PNG de `img/` salen del logo (`img/logo.svg`); si cambiás el logo, hay que regenerarlos.
 
 ## Sincronización con Supabase
 
