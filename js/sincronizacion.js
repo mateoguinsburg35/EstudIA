@@ -92,7 +92,7 @@ function formularioInicioSesion() {
 function formularioCodigo(email, mensaje) {
   abrirFormulario({
     titulo: "Ingresá el código",
-    mensaje: mensaje || `Enviamos un código a ${escaparHtml(email)}. Se usa una sola vez y vence en un rato.`,
+    mensaje: mensaje || `Enviamos un código a ${escaparHtml(email)}. Se usa una sola vez y vence en un rato. Si no lo ves, revisá la carpeta de spam.`,
     campos: [{ nombre: "codigo", etiqueta: "Código", tipo: "text", modo: "numeric" }],
     textoBoton: "Entrar",
     alGuardar: ({ codigo }) => verificarCodigo(email, codigo)
