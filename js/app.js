@@ -9,7 +9,14 @@ const PRIORIDADES = [
 ];
 const PESO_PRIORIDAD = { alta: 0, media: 1, baja: 2 };
 const TIPOS_TAREA = ["Tarea", "Trabajo práctico"];
-const COLORES_MATERIA = ["#3347E0", "#D6336C", "#1F8A5B", "#B36B00", "#7B3FE4", "#0E7C93", "#B5451B", "#5B6480"];
+const PALETA_COLORES = [
+  { valor: "#3347E0", nombre: "Azul" }, { valor: "#D6336C", nombre: "Rosa" },
+  { valor: "#D32F2F", nombre: "Rojo" }, { valor: "#E8590C", nombre: "Naranja" },
+  { valor: "#E0A800", nombre: "Amarillo" }, { valor: "#1F8A5B", nombre: "Verde" },
+  { valor: "#0E7C93", nombre: "Turquesa" }, { valor: "#7B3FE4", nombre: "Violeta" },
+  { valor: "#8A5A44", nombre: "Marrón" }, { valor: "#5B6480", nombre: "Gris" }
+];
+const COLORES_MATERIA = PALETA_COLORES.map((color) => color.valor);
 const DIAS_SEMANA = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
 const REPETICIONES = [
   { valor: "no", texto: "No se repite" },
@@ -496,6 +503,51 @@ function render() {
 }
 
 /* ===== 7. Formularios (ventana de diálogo) ===== */
+/* Devuelve "#rrggbb" en minúsculas si el texto es un color hexadecimal válido; si no, null. */
+function normalizarColor(texto) {
+  const coincidencia = String(texto || "").trim().match(/^#?([0-9a-f]{6})$/i);
+  return coincidencia ? `#${coincidencia[1].toLowerCase()}` : null;
+}
+
+/* Cambia el texto de un botón un instante para confirmar la acción (los avisos quedan detrás del diálogo). */
+function textoTemporal(boton, texto) {
+  boton.dataset.original ??= boton.textContent;
+  boton.textContent = texto;
+  clearTimeout(boton.temporizador);
+  boton.temporizador = setTimeout(() => { boton.textContent = boton.dataset.original; }, 1200);
+}
+
+/* Selector de color: colores sugeridos, selector libre, código hexadecimal y copiar/pegar entre materias y eventos. */
+function configurarCampoColor(caja) {
+  const selector = caja.querySelector('input[type="color"]');
+  const hex = caja.querySelector(".color-hex");
+  const muestras = [...caja.querySelectorAll("[data-color]")];
+  const fijar = (color) => {
+    selector.value = color;
+    hex.value = color.toUpperCase();
+    muestras.forEach((muestra) => muestra.setAttribute("aria-pressed", String(muestra.dataset.color.toLowerCase() === color)));
+  };
+  muestras.forEach((muestra) => muestra.addEventListener("click", () => fijar(muestra.dataset.color.toLowerCase())));
+  selector.addEventListener("input", () => fijar(selector.value));
+  hex.addEventListener("input", () => { const color = normalizarColor(hex.value); if (color) fijar(color); });
+  hex.addEventListener("change", () => { hex.value = selector.value.toUpperCase(); });
+
+  caja.querySelector("[data-color-copiar]").addEventListener("click", async (evento) => {
+    const color = selector.value.toUpperCase();
+    guardarMeta({ colorCopiado: color }); // queda también dentro de la app por si el portapapeles no está disponible
+    try { await navigator.clipboard.writeText(color); } catch { /* sin permiso: queda guardado en la app */ }
+    textoTemporal(evento.currentTarget, "¡Copiado!");
+  });
+
+  caja.querySelector("[data-color-pegar]").addEventListener("click", async (evento) => {
+    let color = null;
+    try { color = normalizarColor(await navigator.clipboard.readText()); } catch { /* sin permiso o no disponible */ }
+    color ||= normalizarColor(leerMeta().colorCopiado);
+    if (color) fijar(color);
+    textoTemporal(evento.currentTarget, color ? "¡Pegado!" : "Sin color");
+  });
+}
+
 function abrirFormulario({ titulo, mensaje = "", campos = [], valores = {}, textoBoton = "Guardar", peligro = false, alGuardar }) {
   const dialogo = document.getElementById("dialogo");
   /* Un campo con "mostrarSi" ({ campo, valores } o una lista de ellos) solo se ve y se envía cuando se cumplen todas las condiciones. */
@@ -508,6 +560,17 @@ function abrirFormulario({ titulo, mensaje = "", campos = [], valores = {}, text
       const marcados = Array.isArray(valor) ? valor : [];
       return envolver(campo, `<fieldset class="dias"><legend>${campo.etiqueta}</legend><div class="dias-opciones">${campo.opciones.map((o) =>
         `<label class="dia-opcion"><input type="checkbox" name="${campo.nombre}" value="${escaparHtml(o.valor)}" aria-label="${escaparHtml(o.texto)}"${marcados.includes(o.valor) ? " checked" : ""}><span>${escaparHtml(o.texto.slice(0, 3))}</span></label>`).join("")}</div></fieldset>`);
+    }
+    if (campo.tipo === "color") {
+      const actual = normalizarColor(valor) || PALETA_COLORES[0].valor.toLowerCase();
+      return envolver(campo, `<fieldset class="campo-color" data-campo-color><legend>${campo.etiqueta}</legend>
+        <div class="paleta">${PALETA_COLORES.map((c) =>
+          `<button type="button" class="muestra" data-color="${c.valor}" style="--c:${c.valor}" aria-label="${c.nombre}" aria-pressed="${c.valor.toLowerCase() === actual}"></button>`).join("")}</div>
+        <div class="color-personalizado">
+          <input type="color" name="${campo.nombre}" value="${actual}" aria-label="Elegir otro color">
+          <input type="text" class="color-hex" value="${actual.toUpperCase()}" maxlength="7" autocomplete="off" spellcheck="false" aria-label="Código del color">
+          <button type="button" class="boton chico" data-color-copiar>Copiar</button>
+          <button type="button" class="boton chico" data-color-pegar>Pegar</button></div></fieldset>`);
     }
     const requerido = campo.opcional ? "" : " required";
     let control;
@@ -527,6 +590,7 @@ function abrirFormulario({ titulo, mensaje = "", campos = [], valores = {}, text
     <button class="boton ${peligro ? "eliminar" : "primario"}">${textoBoton}</button></div></form>`;
 
   const formularioActual = dialogo.querySelector("form");
+  formularioActual.querySelectorAll("[data-campo-color]").forEach(configurarCampoColor);
   const actualizarCondicionales = () => {
     formularioActual.querySelectorAll(".condicional").forEach((caja) => {
       const visible = JSON.parse(caja.dataset.condiciones).every((c) => c.valores.includes(formularioActual.elements[c.campo].value));

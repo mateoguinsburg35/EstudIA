@@ -327,6 +327,58 @@ dialog legend {
   font-size: .9rem;
 }
 
+.campo-color .paleta {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: .6rem .4rem;
+  margin-bottom: .75rem;
+}
+
+.muestra {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0 auto;
+  padding: 0;
+  border: 3px solid var(--superficie);
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px var(--linea);
+  cursor: pointer;
+  transition: transform .12s;
+}
+
+.muestra:hover {
+  transform: scale(1.08);
+}
+
+.muestra[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--c);
+}
+
+.muestra:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 3px;
+}
+
+.color-personalizado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.color-personalizado input[type=color] {
+  flex: none;
+  width: 2.75rem;
+}
+
+.color-personalizado .color-hex {
+  flex: 1 1 6rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+}
+
 .dias-opciones {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
